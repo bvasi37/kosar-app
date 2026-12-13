@@ -10,13 +10,18 @@ export function SignIn() {
     setMsg('');
     const creds = { email, password };
     const { data, error } = mode === 'in' ? await sb!.auth.signInWithPassword(creds) : await sb!.auth.signUp(creds);
-    if (error) setMsg(error.message);
+    const ERRORS: Record<string, string> = {
+      'Invalid login credentials': 'Hibás email vagy jelszó.',
+      'User already registered': 'Ezzel az emaillel már van fiók, nyomj a Belépés gombra.',
+      'Signups not allowed for this instance': 'A regisztráció le van tiltva a Supabase-ben.',
+    };
+    if (error) setMsg(ERRORS[error.message] ?? error.message);
     else if (mode === 'up' && !data.session) setMsg('Erősítsd meg az email címed, aztán lépj be.');
   }
   return (
     <main className="app">
       <h1 className="big">Kosár 🛒</h1>
-      <p className="sub">Közös bevásárlólista</p>
+      <p className="sub">1/2: lépj be, vagy hozz létre fiókot</p>
       <form className="sheet" style={{ padding: '24px 0' }} onSubmit={e => { e.preventDefault(); go('in'); }}>
         <input className="field" type="email" placeholder="Email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
         <input className="field" type="password" placeholder="Jelszó (min. 8 karakter)" autoComplete="current-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />
@@ -40,7 +45,7 @@ export function Household({ onDone }: { onDone: () => void }) {
   return (
     <main className="app">
       <h1 className="big">Közös háztartás</h1>
-      <p className="sub">Egyikőtök létrehozza, a másik a meghívókóddal csatlakozik.</p>
+      <p className="sub">2/2: egyikőtök létrehozza, a másik a meghívókóddal csatlakozik.</p>
       <div className="sheet" style={{ padding: '24px 0' }}>
         <input className="field" placeholder="A neved" maxLength={40} value={name} onChange={e => setName(e.target.value)} />
         <button className="primary" disabled={!name.trim()} onClick={() => call('create_household', { p_name: name })}>Új háztartás</button>

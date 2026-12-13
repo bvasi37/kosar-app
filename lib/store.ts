@@ -4,8 +4,9 @@ import type { Data, Item, Kind, NewItem } from './types';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_KEY;
-export const DEMO = !url || !key;
-export const sb: SupabaseClient | null = DEMO ? null : createClient(url!, key!);
+// Demo mód csak külön kérésre (fejlesztéshez). Hiányzó beállításnál nem engedünk be senkit belépés nélkül.
+export const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
+export const sb: SupabaseClient | null = !DEMO && url && key ? createClient(url, key) : null;
 
 export interface Store {
   load(): Promise<Data>;

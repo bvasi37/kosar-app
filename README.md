@@ -16,7 +16,7 @@ Next.js webapp (telefonra kitehető), Supabase adatbázissal.
   - `NEXT_PUBLIC_SUPABASE_URL`
   - `NEXT_PUBLIC_SUPABASE_KEY`
 - Deploy. Ha a változókat utólag adod meg, indíts új deployt.
-- Változók nélkül az app demo módban indul (csak helyi mintaadat).
+- Változók nélkül az app nem enged be (helyi demóhoz: `NEXT_PUBLIC_DEMO=1`).
 
 ### 3. Első belépés
 - Te: Új fiók, majd **Új háztartás**.
