@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { Member } from '@/lib/types';
 
 const paths = {
@@ -24,8 +25,28 @@ export function Avatars({ members }: { members: Member[] }) {
   return <span className="avatars">{members.map(m => <span key={m.user_id} className="avatar" title={m.display_name}>{m.display_name[0].toUpperCase()}</span>)}</span>;
 }
 export function Sheet({ title, onClose, closing, children }: { title: string; onClose: () => void; closing?: boolean; children: React.ReactNode }) {
+  // iPhone-on a billentyűzet ráúszik a rögzített elemekre, ezért a panelt a látható területhez igazítjuk.
+  const overlay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const view = window.visualViewport, el = overlay.current;
+    if (!view || !el) return;
+    const fit = () => {
+      el.style.top = `${view.offsetTop}px`;
+      el.style.height = `${view.height}px`;
+      el.toggleAttribute('data-keyboard', window.innerHeight - view.height > 150);
+    };
+    fit();
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    document.body.style.overflow = 'hidden'; // a háttérlista ne görögjön a panel alatt
+    return () => {
+      view.removeEventListener('resize', fit);
+      view.removeEventListener('scroll', fit);
+      document.body.style.overflow = '';
+    };
+  }, []);
   return (
-    <div className={'overlay' + (closing ? ' closing' : '')} onClick={onClose}>
+    <div ref={overlay} className={'overlay' + (closing ? ' closing' : '')} onClick={onClose}>
       <div className="sheet" role="dialog" aria-label={title} onClick={e => e.stopPropagation()}>
         <div className="head"><h2>{title}</h2><button className="x" onClick={onClose} aria-label="Bezárás">×</button></div>
         {children}
