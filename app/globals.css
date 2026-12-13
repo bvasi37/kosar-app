@@ -54,7 +54,7 @@ select.field option { background:var(--card); }
 .two { display:flex; gap:12px; }
 .amount { display:flex; gap:10px; align-items:center; }
 .amount .field { width:80px; flex:none; text-align:center; }
-.units { display:flex; gap:8px; overflow-x:auto; min-width:0; scrollbar-width:none; }
+.units { display:flex; gap:8px; overflow-x:auto; min-width:0; scrollbar-width:none; touch-action:pan-x; padding:2px 0; }
 .units .chip { flex:none; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; }
 .chip { border:1px solid var(--line); border-radius:16px; padding:8px 14px; min-height:40px; }
@@ -66,8 +66,14 @@ select.field option { background:var(--card); }
 .code { font-family:ui-monospace,Menlo,monospace; font-size:13px; word-break:break-all; border:1px dashed var(--line); border-radius:14px; padding:12px; user-select:all; }
 .head { display:flex; justify-content:space-between; align-items:center; }
 
-/* Nyitott billentyűzetnél nincs szükség az alsó biztonsági sávra, de kell hely az iOS eszköztárnak */
-.overlay[data-keyboard] .sheet { padding-bottom:28px; }
+/* A beíró panelek felülről jönnek, így a billentyűzet sosem takarja el őket, és nem kell utána mozgatni. */
+.overlay.top { align-items:flex-start; }
+.overlay.top .sheet { border-radius:0 0 32px 32px; gap:10px; max-height:100dvh; padding:calc(14px + env(safe-area-inset-top)) 24px 18px; animation-name:drop; }
+.overlay.top.closing .sheet { animation:lift .25s ease-in forwards; }
+.overlay.top .primary { min-height:56px; flex:none; border-radius:22px; }
+.overlay.top .ghost { min-height:40px; }
+@keyframes drop { from { transform:translateY(-100%) } }
+@keyframes lift { to { transform:translateY(-100%) } }
 
 /* Animációk */
 .overlay { animation:fade .2s ease both; }

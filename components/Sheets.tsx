@@ -33,10 +33,10 @@ export function AddItems({ list, many, act, onClose }: { list: List; many: boole
     setTimeout(onClose, 250); // a panel lecsúszik, a listában pedig beúszik az új tétel
   }
   return (
-    <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose} closing={closing}>
+    <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose} closing={closing} top>
       <form onSubmit={submit} style={{ display: 'contents' }}>
         {many
-          ? <textarea className="field" rows={6} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
+          ? <textarea className="field" rows={4} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
           : <input className="field" placeholder="pl. 2 kg alma" value={text} onChange={e => setText(e.target.value)} autoFocus enterKeyHint="done" />}
         {!many && (
           <div className="amount">
@@ -70,7 +70,7 @@ export function EditItem({ item, food, act, onClose }: { item: Item; food: boole
   const [category, setCategory] = useState(item.category);
   const n = Number(qty.replace(',', '.'));
   return (
-    <Sheet title="Tétel szerkesztése" onClose={onClose}>
+    <Sheet title="Tétel szerkesztése" onClose={onClose} top>
       <input className="field" value={name} onChange={e => setName(e.target.value)} aria-label="Név" />
       <div className="two">
         <input className="field" value={qty} onChange={e => setQty(e.target.value)} inputMode="decimal" aria-label="Mennyiség" />
@@ -93,7 +93,7 @@ export function NewList({ run, onClose }: { run: Run; onClose: () => void }) {
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState(emojis[0]);
   return (
-    <Sheet title="Új lista" onClose={onClose}>
+    <Sheet title="Új lista" onClose={onClose} top>
       <form style={{ display: 'contents' }} onSubmit={async e => {
         e.preventDefault();
         if (name.trim() && await run(() => store.addList(name.trim(), emoji))) onClose();
