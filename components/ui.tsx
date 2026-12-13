@@ -25,23 +25,35 @@ export function Avatars({ members }: { members: Member[] }) {
   return <span className="avatars">{members.map(m => <span key={m.user_id} className="avatar" title={m.display_name}>{m.display_name[0].toUpperCase()}</span>)}</span>;
 }
 export function Sheet({ title, onClose, closing, children }: { title: string; onClose: () => void; closing?: boolean; children: React.ReactNode }) {
-  // iPhone-on a billentyűzet ráúszik a rögzített elemekre, ezért a panelt a látható területhez igazítjuk.
+  // A panel fixen alul van. iPhone-on a billentyűzet ráúszik az oldalra, ezért a magasságát alsó térközként adjuk hozzá,
+  // és letiltjuk az oldal ujjal húzását, különben a panel a billentyűzettel együtt ide-oda csúszik.
   const overlay = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const view = window.visualViewport, el = overlay.current;
-    if (!view || !el) return;
+    const el = overlay.current!, view = window.visualViewport;
     const fit = () => {
-      el.style.top = `${view.offsetTop}px`;
-      el.style.height = `${view.height}px`;
-      el.toggleAttribute('data-keyboard', window.innerHeight - view.height > 150);
+      if (!view) return;
+      const keyboard = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+      el.style.paddingBottom = `${keyboard}px`;
+      el.toggleAttribute('data-keyboard', keyboard > 150);
+    };
+    const block = (e: TouchEvent) => {
+      // a panelen belül görgethető rész (pl. egység gombok) továbbra is húzható
+      for (let n = e.target as HTMLElement | null; n && n !== el; n = n.parentElement) {
+        const style = getComputedStyle(n);
+        if ((/auto|scroll/.test(style.overflowY) && n.scrollHeight > n.clientHeight) ||
+            (/auto|scroll/.test(style.overflowX) && n.scrollWidth > n.clientWidth)) return;
+      }
+      e.preventDefault();
     };
     fit();
-    view.addEventListener('resize', fit);
-    view.addEventListener('scroll', fit);
-    document.body.style.overflow = 'hidden'; // a háttérlista ne görögjön a panel alatt
+    view?.addEventListener('resize', fit);
+    view?.addEventListener('scroll', fit);
+    el.addEventListener('touchmove', block, { passive: false });
+    document.body.style.overflow = 'hidden';
     return () => {
-      view.removeEventListener('resize', fit);
-      view.removeEventListener('scroll', fit);
+      view?.removeEventListener('resize', fit);
+      view?.removeEventListener('scroll', fit);
+      el.removeEventListener('touchmove', block);
       document.body.style.overflow = '';
     };
   }, []);

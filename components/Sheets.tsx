@@ -36,7 +36,7 @@ export function AddItems({ list, many, act, onClose }: { list: List; many: boole
     <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose} closing={closing}>
       <form onSubmit={submit} style={{ display: 'contents' }}>
         {many
-          ? <textarea className="field" rows={6} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
+          ? <textarea className="field" rows={4} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
           : <input className="field" placeholder="pl. 2 kg alma" value={text} onChange={e => setText(e.target.value)} autoFocus enterKeyHint="done" />}
         {!many && (
           <div className="amount">
