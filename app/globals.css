@@ -52,6 +52,10 @@ nav button.on { color:var(--text); font-weight:600; }
 .field { width:100%; min-height:52px; border:1px solid var(--line); border-radius:18px; background:transparent; padding:0 16px; font-size:16px; }
 select.field option { background:var(--card); }
 .two { display:flex; gap:12px; }
+.amount { display:flex; gap:10px; align-items:center; }
+.amount .field { width:80px; flex:none; text-align:center; }
+.units { display:flex; gap:8px; overflow-x:auto; min-width:0; scrollbar-width:none; }
+.units .chip { flex:none; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; }
 .chip { border:1px solid var(--line); border-radius:16px; padding:8px 14px; min-height:40px; }
 .chip.on { background:var(--text); color:var(--card); }

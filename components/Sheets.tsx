@@ -15,11 +15,18 @@ export type Actions = {
 export function AddItems({ list, many, act, onClose }: { list: List; many: boolean; act: Actions; onClose: () => void }) {
   const [text, setText] = useState('');
   const [cat, setCat] = useState('');
+  const [qty, setQty] = useState('');
+  const [unit, setUnit] = useState('');
+  // Amit külön megadsz, az felülírja a szövegbe írt mennyiséget ("2 kg alma").
+  const parsed = parseItem(text);
+  const amount = qty.trim() ? Number(qty.replace(',', '.')) : null;
+  const badAmount = amount !== null && !(amount > 0);
   const [closing, setClosing] = useState(false);
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (badAmount) return;
     const items: NewItem[] = text.split(many ? /\n|;/ : /\n/).map(parseItem).filter(x => x !== null)
-      .map(x => ({ ...x, category: list.kind === 'weekly' ? cat || guessCategory(x.name) : 'Egyéb' }));
+      .map(x => ({ ...x, qty: amount ?? x.qty, unit: unit || x.unit, category: list.kind === 'weekly' ? cat || guessCategory(x.name) : 'Egyéb' }));
     if (!items.length || closing) return;
     act.add(list.id, items);
     setClosing(true);
@@ -31,13 +38,26 @@ export function AddItems({ list, many, act, onClose }: { list: List; many: boole
         {many
           ? <textarea className="field" rows={6} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
           : <input className="field" placeholder="pl. 2 kg alma" value={text} onChange={e => setText(e.target.value)} autoFocus enterKeyHint="done" />}
+        {!many && (
+          <div className="amount">
+            <input className="field" value={qty} onChange={e => setQty(e.target.value)} inputMode="decimal" aria-label="Mennyiség" placeholder={String(parsed?.qty ?? 1).replace('.', ',')} />
+            <div className="units" role="group" aria-label="Mértékegység">
+              {UNITS.map(u => (
+                <button type="button" key={u} aria-pressed={u === (unit || parsed?.unit || 'db')}
+                  className={'chip' + (u === (unit || parsed?.unit || 'db') ? ' on' : '')}
+                  onPointerDown={e => e.preventDefault() /* a billentyűzet nyitva marad */}
+                  onClick={() => setUnit(u)}>{u}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {list.kind === 'weekly' && (
           <select className="field" value={cat} onChange={e => setCat(e.target.value)} aria-label="Kategória">
             <option value="">Kategória: automatikus</option>
             {Object.keys(CATEGORIES).map(c => <option key={c}>{c}</option>)}
           </select>
         )}
-        <button className="primary" disabled={!text.trim()}>{closing ? <span className="pop">✓ Hozzáadva</span> : 'Hozzáadás'}</button>
+        <button className="primary" disabled={!text.trim() || badAmount}>{closing ? <span className="pop">✓ Hozzáadva</span> : 'Hozzáadás'}</button>
       </form>
     </Sheet>
   );
