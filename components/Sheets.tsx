@@ -15,17 +15,18 @@ export type Actions = {
 export function AddItems({ list, many, act, onClose }: { list: List; many: boolean; act: Actions; onClose: () => void }) {
   const [text, setText] = useState('');
   const [cat, setCat] = useState('');
-  const [added, setAdded] = useState<string[]>([]);
+  const [closing, setClosing] = useState(false);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const items: NewItem[] = text.split(many ? /\n|;/ : /\n/).map(parseItem).filter(x => x !== null)
       .map(x => ({ ...x, category: list.kind === 'weekly' ? cat || guessCategory(x.name) : 'Egyéb' }));
-    if (!items.length) return;
+    if (!items.length || closing) return;
     act.add(list.id, items);
-    setAdded(a => [...items.map(i => i.name), ...a]); setText('');
+    setClosing(true);
+    setTimeout(onClose, 250); // a panel lecsúszik, a listában pedig beúszik az új tétel
   }
   return (
-    <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose}>
+    <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose} closing={closing}>
       <form onSubmit={submit} style={{ display: 'contents' }}>
         {many
           ? <textarea className="field" rows={6} style={{ padding: 16, font: 'inherit', color: 'inherit' }} placeholder={'Soronként egy:\n2 kg alma\ntojás 10\nkenyér'} value={text} onChange={e => setText(e.target.value)} autoFocus />
@@ -36,9 +37,8 @@ export function AddItems({ list, many, act, onClose }: { list: List; many: boole
             {Object.keys(CATEGORIES).map(c => <option key={c}>{c}</option>)}
           </select>
         )}
-        <button className="primary" disabled={!text.trim()}>Hozzáadás</button>
+        <button className="primary" disabled={!text.trim()}>{closing ? <span className="pop">✓ Hozzáadva</span> : 'Hozzáadás'}</button>
       </form>
-      {added.length > 0 && <p className="sub">Hozzáadva: {added.join(', ')}</p>}
     </Sheet>
   );
 }

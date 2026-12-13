@@ -18,6 +18,7 @@ export default function Main() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState('');
+  const [fresh, setFresh] = useState<string[]>([]); // most hozzáadott tételek, ezeket animáljuk
 
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
@@ -59,6 +60,9 @@ export default function Main() {
   const act = {
     add: (list_id: string, items: NewItem[]) => {
       const rows = items.map(x => ({ ...x, id: newId() }));
+      const ids = rows.map(r => r.id);
+      setFresh(ids);
+      setTimeout(() => setFresh(f => f === ids ? [] : f), 2000);
       change(all => [...all, ...rows.map(x => ({ ...x, list_id, checked: false, added_by: data!.me, source: 'app' as const, created_at: new Date().toISOString() }))],
         () => store.addItems(list_id, rows));
     },
@@ -80,7 +84,7 @@ export default function Main() {
   return (
     <main className="app">
       {error && <p className="error" role="alert">{error}</p>}
-      {open ? <Detail data={data} list={open} toggle={toggle} back={sub ? () => setOpenId(null) : undefined} setModal={setModal}
+      {open ? <Detail data={data} list={open} fresh={fresh} toggle={toggle} back={sub ? () => setOpenId(null) : undefined} setModal={setModal}
           clear={ids => { if (confirm(`Törlöd a(z) ${ids.length} kipipált tételt?`)) act.clear(ids); }}
           remove={sub ? async () => { if (confirm(`Törlöd a(z) "${open.name}" listát a tételeivel együtt?`) && await run(() => store.deleteList(open.id))) setOpenId(null); } : undefined} />
         : tab === 'me' ? <Profile data={data} />
@@ -136,11 +140,16 @@ function Home({ data, onOpen }: { data: Data; onOpen: (id: string) => void }) {
   );
 }
 
-function Detail({ data, list, toggle, back, setModal, clear, remove }: {
-  data: Data; list: List; toggle: (i: Item) => void; back?: () => void; setModal: (m: Modal) => void;
+function Detail({ data, list, fresh, toggle, back, setModal, clear, remove }: {
+  data: Data; list: List; fresh: string[]; toggle: (i: Item) => void; back?: () => void; setModal: (m: Modal) => void;
   clear: (ids: string[]) => void; remove?: () => void;
 }) {
   const items = data.items.filter(i => i.list_id === list.id);
+  useEffect(() => {
+    if (!fresh.length) return;
+    const t = setTimeout(() => document.querySelector('.item.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 260);
+    return () => clearTimeout(t);
+  }, [fresh]);
   const done = items.filter(i => i.checked).map(i => i.id);
   const groups = list.kind === 'weekly'
     ? Object.keys(CATEGORIES).map(c => [c, items.filter(i => i.category === c || (c === 'Egyéb' && !(i.category in CATEGORIES)))] as const).filter(g => g[1].length)
@@ -159,7 +168,7 @@ function Detail({ data, list, toggle, back, setModal, clear, remove }: {
         <section key={cat}>
           {cat && <p className="label">{cat}</p>}
           {rows.map(i => (
-            <div key={i.id} className={'item' + (i.checked ? ' done' : '')}>
+            <div key={i.id} className={'item' + (i.checked ? ' done' : '') + (fresh.includes(i.id) ? ' fresh' : '')}>
               <button className="box" role="checkbox" aria-checked={i.checked} aria-label={`${i.name} kipipálása`} onClick={() => toggle(i)}>
                 {i.checked && <Icon n="check" size={20} />}
               </button>

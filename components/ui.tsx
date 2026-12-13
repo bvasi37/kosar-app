@@ -23,9 +23,9 @@ export function Icon({ n, size = 26 }: { n: keyof typeof paths; size?: number })
 export function Avatars({ members }: { members: Member[] }) {
   return <span className="avatars">{members.map(m => <span key={m.user_id} className="avatar" title={m.display_name}>{m.display_name[0].toUpperCase()}</span>)}</span>;
 }
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, onClose, closing, children }: { title: string; onClose: () => void; closing?: boolean; children: React.ReactNode }) {
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className={'overlay' + (closing ? ' closing' : '')} onClick={onClose}>
       <div className="sheet" role="dialog" aria-label={title} onClick={e => e.stopPropagation()}>
         <div className="head"><h2>{title}</h2><button className="x" onClick={onClose} aria-label="Bezárás">×</button></div>
         {children}

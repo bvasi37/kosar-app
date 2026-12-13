@@ -61,3 +61,19 @@ select.field option { background:var(--card); }
 .empty { color:var(--muted); text-align:center; padding:48px 12px; }
 .code { font-family:ui-monospace,Menlo,monospace; font-size:13px; word-break:break-all; border:1px dashed var(--line); border-radius:14px; padding:12px; user-select:all; }
 .head { display:flex; justify-content:space-between; align-items:center; }
+
+/* Animációk */
+.overlay { animation:fade .2s ease both; }
+.overlay .sheet { animation:up .25s ease both; }
+.overlay.closing { animation:fade .25s ease reverse forwards; pointer-events:none; }
+.overlay.closing .sheet { animation:down .25s ease-in forwards; }
+.pop { display:inline-block; animation:pop .25s ease both; }
+.item.fresh { animation:arrive .45s .25s cubic-bezier(.2,.9,.3,1.3) both, glow 1.4s .25s ease both; border-radius:14px; }
+.box svg { animation:pop .25s ease; }
+@keyframes fade { from { opacity:0 } }
+@keyframes up { from { transform:translateY(100%) } }
+@keyframes down { to { transform:translateY(100%) } }
+@keyframes pop { from { transform:scale(.5); opacity:0 } }
+@keyframes arrive { from { transform:translateY(-14px) scale(.96); opacity:0 } }
+@keyframes glow { 0%,40% { background:var(--t4); box-shadow:0 0 0 8px var(--t4) } 100% { background:transparent; box-shadow:0 0 0 8px transparent } }
+@media (prefers-reduced-motion:reduce) { * { animation-duration:.01ms !important; animation-delay:0s !important; } }
