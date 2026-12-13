@@ -37,3 +37,10 @@ export function parseItem(input: string): { name: string; qty: number; unit: str
   if (!s || !(qty > 0)) return null;
   return { name: s.charAt(0).toUpperCase() + s.slice(1), qty, unit };
 }
+
+// Az azonosítót a telefon adja, így a tétel azonnal megjelenhet, és rögtön szerkeszthető is.
+// (getRandomValues, mert a randomUUID sima http-n nem elérhető.)
+export function newId(): string {
+  return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
+    (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
+}

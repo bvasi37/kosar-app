@@ -11,7 +11,7 @@ export interface Store {
   load(): Promise<Data>;
   addList(name: string, emoji: string): Promise<void>;
   deleteList(id: string): Promise<void>;
-  addItems(listId: string, items: NewItem[]): Promise<void>;
+  addItems(listId: string, items: (NewItem & { id: string })[]): Promise<void>;
   updateItem(id: string, patch: Partial<Item>): Promise<void>;
   deleteItem(id: string): Promise<void>;
   clearChecked(ids: string[]): Promise<void>;
@@ -26,7 +26,9 @@ function ok<T extends { error: { message: string } | null }>(r: T): T {
 
 function remote(db: SupabaseClient): Store {
   const me = async () => (await db.auth.getSession()).data.session!.user.id;
-  const household = async () =>
+  // Egyszer kérdezzük le, nem minden hozzáadásnál.
+  let cached: string | undefined;
+  const household = async () => cached ??=
     ok(await db.from('members').select('household_id').eq('user_id', await me()).single()).data!.household_id as string;
   return {
     async load() {
@@ -109,7 +111,7 @@ function demo(): Store {
     async addList(name, emoji) { write(d => { d.lists.push({ id: id(), name, emoji, kind: 'other', created_by: 'me', created_at: now() }); }); },
     async deleteList(l) { write(d => { d.lists = d.lists.filter(x => x.id !== l); d.items = d.items.filter(x => x.list_id !== l); }); },
     async addItems(list_id, items) {
-      write(d => { d.items.push(...items.map(x => ({ ...x, id: id(), list_id, checked: false, added_by: 'me', source: 'app' as const, created_at: now() }))); });
+      write(d => { d.items.push(...items.map(x => ({ ...x, list_id, checked: false, added_by: 'me', source: 'app' as const, created_at: now() }))); });
     },
     async updateItem(i, patch) { write(d => { Object.assign(d.items.find(x => x.id === i) ?? {}, patch); }); },
     async deleteItem(i) { write(d => { d.items = d.items.filter(x => x.id !== i); }); },

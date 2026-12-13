@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Avatars, Sheet } from './ui';
 import { AddItems, EditItem, NewList } from './Sheets';
-import { CATEGORIES, guessCategory } from '@/lib/items';
+import { CATEGORIES, guessCategory, newId } from '@/lib/items';
 import { store, sb, DEMO } from '@/lib/store';
-import type { Data, Item, Kind, List } from '@/lib/types';
+import type { Data, Item, Kind, List, NewItem } from '@/lib/types';
 
 type Tab = Kind | 'me';
 const TABS = [['weekly', 'cart', 'Heti'], ['home', 'home', 'Lakás'], ['hygiene', 'drop', 'Higiénia'], ['other', 'lists', 'Egyéb'], ['me', 'user', 'Profil']] as const;
@@ -19,16 +19,54 @@ export default function Main() {
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState('');
 
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pending = useRef(0);
+  const latest = useRef(0);
+
   const reload = useCallback(async () => {
-    try { setData(await store.load()); setError(''); }
-    catch { setError('Nincs kapcsolat, a lista lehet, hogy nem friss.'); }
+    const n = ++latest.current;
+    try {
+      const fresh = await store.load();
+      // Elavult választ, vagy folyamatban lévő mentés előtti állapotot nem írunk a képernyőre.
+      if (n === latest.current && !pending.current) { setData(fresh); setError(''); }
+    } catch { setError('Nincs kapcsolat, a lista lehet, hogy nem friss.'); }
   }, []);
   useEffect(() => { reload(); return store.subscribe(reload); }, [reload]);
 
-  const run = useCallback(async (f: () => Promise<unknown>) => {
-    try { await f(); await reload(); return true; }
-    catch { await reload(); setError('Nem sikerült menteni. Ellenőrizd a netet.'); return false; }
+  // A mentések sorban futnak a háttérben (a pipálás nem előzheti meg a hozzáadást).
+  const save = useCallback((f: () => Promise<unknown>) => {
+    pending.current++;
+    const job = queue.current.then(f).then(
+      () => true,
+      () => { setError('Nem sikerült menteni. Ellenőrizd a netet.'); return false; },
+    ).then(async okay => {
+      if (--pending.current === 0) {
+        await reload();
+        if (!okay) setError('Nem sikerült menteni. Ellenőrizd a netet.');
+      }
+      return okay;
+    });
+    queue.current = job;
+    return job;
   }, [reload]);
+  const run = save;
+
+  // Előbb a képernyő változik, utána megy a mentés.
+  const change = (edit: (items: Item[]) => Item[], f: () => Promise<unknown>) => {
+    setData(d => d && { ...d, items: edit(d.items) });
+    save(f);
+  };
+  const act = {
+    add: (list_id: string, items: NewItem[]) => {
+      const rows = items.map(x => ({ ...x, id: newId() }));
+      change(all => [...all, ...rows.map(x => ({ ...x, list_id, checked: false, added_by: data!.me, source: 'app' as const, created_at: new Date().toISOString() }))],
+        () => store.addItems(list_id, rows));
+    },
+    update: (id: string, patch: Partial<Item>) =>
+      change(all => all.map(x => x.id === id ? { ...x, ...patch } : x), () => store.updateItem(id, patch)),
+    remove: (id: string) => change(all => all.filter(x => x.id !== id), () => store.deleteItem(id)),
+    clear: (ids: string[]) => change(all => all.filter(x => !ids.includes(x.id)), () => store.clearChecked(ids)),
+  };
 
   if (!data) return <main className="app"><p className="empty">{error || 'Betöltés…'}</p>{error && <button className="primary" onClick={reload}>Újra</button>}</main>;
 
@@ -37,22 +75,19 @@ export default function Main() {
   const open = fixed ?? (tab === 'other' ? data.lists.find(l => l.id === openId) ?? null : null);
   const sub = tab === 'other' && !!open;
   const go = (t: Tab) => { setTab(t); setOpenId(null); setModal(null); };
-  const toggle = (i: Item) => {
-    setData(d => d && { ...d, items: d.items.map(x => x.id === i.id ? { ...x, checked: !x.checked } : x) });
-    run(() => store.updateItem(i.id, { checked: !i.checked }));
-  };
+  const toggle = (i: Item) => act.update(i.id, { checked: !i.checked });
 
   return (
     <main className="app">
       {error && <p className="error" role="alert">{error}</p>}
       {open ? <Detail data={data} list={open} toggle={toggle} back={sub ? () => setOpenId(null) : undefined} setModal={setModal}
-          clear={ids => { if (confirm(`Törlöd a(z) ${ids.length} kipipált tételt?`)) run(() => store.clearChecked(ids)); }}
+          clear={ids => { if (confirm(`Törlöd a(z) ${ids.length} kipipált tételt?`)) act.clear(ids); }}
           remove={sub ? async () => { if (confirm(`Törlöd a(z) "${open.name}" listát a tételeivel együtt?`) && await run(() => store.deleteList(open.id))) setOpenId(null); } : undefined} />
         : tab === 'me' ? <Profile data={data} />
         : <Home data={data} onOpen={setOpenId} />}
 
       <div className="dock">
-        {open && <Actions setModal={setModal} add={name => run(() => store.addItems(open.id, [{ name, qty: 1, unit: 'db', category: open.kind === 'weekly' ? guessCategory(name) : 'Egyéb' }]))} />}
+        {open && <Actions setModal={setModal} add={name => act.add(open.id, [{ name, qty: 1, unit: 'db', category: open.kind === 'weekly' ? guessCategory(name) : 'Egyéb' }])} />}
         {!open && tab === 'other' && <button className="primary" onClick={() => setModal({ t: 'new' })}>Új lista</button>}
         <nav>
           {TABS.map(([t, icon, label]) => (
@@ -61,10 +96,10 @@ export default function Main() {
         </nav>
       </div>
 
-      {modal?.t === 'add' && open && <AddItems list={open} many={modal.many} run={run} onClose={() => setModal(null)} />}
-      {modal?.t === 'edit' && <EditItem item={modal.item} food={open?.kind === 'weekly'} run={run} onClose={() => setModal(null)} />}
+      {modal?.t === 'add' && open && <AddItems list={open} many={modal.many} act={act} onClose={() => setModal(null)} />}
+      {modal?.t === 'edit' && <EditItem item={modal.item} food={open?.kind === 'weekly'} act={act} onClose={() => setModal(null)} />}
       {modal?.t === 'new' && <NewList run={run} onClose={() => setModal(null)} />}
-      {modal?.t === 'often' && <Often data={data} run={run} onClose={() => setModal(null)} />}
+      {modal?.t === 'often' && <Often data={data} add={act.add} onClose={() => setModal(null)} />}
       {modal?.t === 'invite' && <Sheet title="Meghívás" onClose={() => setModal(null)}><p className="sub">A párod ezzel a kóddal csatlakozhat:</p><p className="code">{data.inviteCode}</p></Sheet>}
     </main>
   );
@@ -163,7 +198,7 @@ function Actions({ setModal, add }: { setModal: (m: Modal) => void; add: (name: 
   );
 }
 
-function Often({ data, run, onClose }: { data: Data; run: (f: () => Promise<unknown>) => Promise<boolean>; onClose: () => void }) {
+function Often({ data, add, onClose }: { data: Data; add: (listId: string, items: NewItem[]) => void; onClose: () => void }) {
   const to = data.lists.find(l => l.kind === 'weekly')!.id;
   return (
     <Sheet title="Gyakran vett" onClose={onClose}>
@@ -171,7 +206,7 @@ function Often({ data, run, onClose }: { data: Data; run: (f: () => Promise<unkn
         {often(data).map(o => {
           const on = data.items.some(i => i.list_id === to && i.name.toLowerCase() === o.name.toLowerCase());
           return <button key={o.name} className={'chip' + (on ? ' on' : '')} disabled={on}
-            onClick={() => run(() => store.addItems(to, [{ name: o.name, qty: 1, unit: o.unit, category: o.category === 'Egyéb' ? guessCategory(o.name) : o.category }]))}>
+            onClick={() => add(to, [{ name: o.name, qty: 1, unit: o.unit, category: o.category === 'Egyéb' ? guessCategory(o.name) : o.category }])}>
             {on ? '✓' : '+'} {o.name}</button>;
         })}
       </div>

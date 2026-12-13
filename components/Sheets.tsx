@@ -6,19 +6,23 @@ import { store } from '@/lib/store';
 import type { Item, List, NewItem } from '@/lib/types';
 
 type Run = (f: () => Promise<unknown>) => Promise<boolean>;
+export type Actions = {
+  add: (listId: string, items: NewItem[]) => void;
+  update: (id: string, patch: Partial<Item>) => void;
+  remove: (id: string) => void;
+};
 
-export function AddItems({ list, many, run, onClose }: { list: List; many: boolean; run: Run; onClose: () => void }) {
+export function AddItems({ list, many, act, onClose }: { list: List; many: boolean; act: Actions; onClose: () => void }) {
   const [text, setText] = useState('');
   const [cat, setCat] = useState('');
   const [added, setAdded] = useState<string[]>([]);
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     const items: NewItem[] = text.split(many ? /\n|;/ : /\n/).map(parseItem).filter(x => x !== null)
       .map(x => ({ ...x, category: list.kind === 'weekly' ? cat || guessCategory(x.name) : 'Egyéb' }));
     if (!items.length) return;
-    if (await run(() => store.addItems(list.id, items))) {
-      setAdded(a => [...items.map(i => i.name), ...a]); setText('');
-    }
+    act.add(list.id, items);
+    setAdded(a => [...items.map(i => i.name), ...a]); setText('');
   }
   return (
     <Sheet title={many ? 'Több tétel egyszerre' : 'Új tétel'} onClose={onClose}>
@@ -39,13 +43,12 @@ export function AddItems({ list, many, run, onClose }: { list: List; many: boole
   );
 }
 
-export function EditItem({ item, food, run, onClose }: { item: Item; food: boolean; run: Run; onClose: () => void }) {
+export function EditItem({ item, food, act, onClose }: { item: Item; food: boolean; act: Actions; onClose: () => void }) {
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(String(item.qty));
   const [unit, setUnit] = useState(item.unit);
   const [category, setCategory] = useState(item.category);
   const n = Number(qty.replace(',', '.'));
-  const done = async (f: () => Promise<void>) => { if (await run(f)) onClose(); };
   return (
     <Sheet title="Tétel szerkesztése" onClose={onClose}>
       <input className="field" value={name} onChange={e => setName(e.target.value)} aria-label="Név" />
@@ -59,8 +62,8 @@ export function EditItem({ item, food, run, onClose }: { item: Item; food: boole
         {Object.keys(CATEGORIES).map(c => <option key={c}>{c}</option>)}
       </select>}
       <button className="primary" disabled={!name.trim() || !(n > 0)}
-        onClick={() => done(() => store.updateItem(item.id, { name: name.trim(), qty: n, unit, category }))}>Mentés</button>
-      <button className="ghost danger" onClick={() => done(() => store.deleteItem(item.id))}>Tétel törlése</button>
+        onClick={() => { act.update(item.id, { name: name.trim(), qty: n, unit, category }); onClose(); }}>Mentés</button>
+      <button className="ghost danger" onClick={() => { act.remove(item.id); onClose(); }}>Tétel törlése</button>
     </Sheet>
   );
 }
