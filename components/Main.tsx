@@ -4,6 +4,8 @@ import { Icon, Avatars, Sheet } from './ui';
 import { AddItems, EditItem, NewList } from './Sheets';
 import { CATEGORIES, guessCategory, newId } from '@/lib/items';
 import { store, sb, DEMO } from '@/lib/store';
+import { notifyPartner, refreshPush, disablePush, pushState } from '@/lib/push';
+import { NotifySetting, NotifyPrompt } from './Notify';
 import type { Data, Item, Kind, List, NewItem } from '@/lib/types';
 
 type Tab = Kind | 'me';
@@ -34,6 +36,33 @@ export default function Main() {
   }, []);
   useEffect(() => { reload(); return store.subscribe(reload); }, [reload]);
 
+  // Értesítésre koppintva a megfelelő fül nyílik meg.
+  useEffect(() => {
+    const open = (t: unknown) => { if (TABS.some(x => x[0] === t)) { setTab(t as Tab); setOpenId(null); setModal(null); } };
+    open(new URLSearchParams(location.search).get('tab'));
+    const onMessage = (e: MessageEvent) => open(e.data?.tab);
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    refreshPush().catch(() => {});
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
+
+  // Appon belüli felugró a másik tételeiről, amíg ezen az eszközön nincs bekapcsolva a rendszerértesítés.
+  const seen = useRef<Set<string> | null>(null);
+  const [banner, setBanner] = useState<Item[]>([]);
+  useEffect(() => {
+    if (!data) return;
+    const known = seen.current;
+    seen.current = new Set([...(known ?? []), ...data.items.map(i => i.id)]);
+    if (!known) return;
+    const news = data.items.filter(i => !known.has(i.id) && i.source === 'app' && i.added_by !== data.me);
+    if (news.length) pushState().then(s => { if (s !== 'on') setBanner(news); }, () => setBanner(news));
+  }, [data]);
+  useEffect(() => {
+    if (!banner.length) return;
+    const t = setTimeout(() => setBanner([]), 6000);
+    return () => clearTimeout(t);
+  }, [banner]);
+
   // A mentések sorban futnak a háttérben (a pipálás nem előzheti meg a hozzáadást).
   const save = useCallback((f: () => Promise<unknown>) => {
     pending.current++;
@@ -55,7 +84,7 @@ export default function Main() {
   // Előbb a képernyő változik, utána megy a mentés.
   const change = (edit: (items: Item[]) => Item[], f: () => Promise<unknown>) => {
     setData(d => d && { ...d, items: edit(d.items) });
-    save(f);
+    return save(f);
   };
   const act = {
     add: (list_id: string, items: NewItem[]) => {
@@ -63,8 +92,8 @@ export default function Main() {
       const ids = rows.map(r => r.id);
       setFresh(ids);
       setTimeout(() => setFresh(f => f === ids ? [] : f), 2000);
-      change(all => [...all, ...rows.map(x => ({ ...x, list_id, checked: false, added_by: data!.me, source: 'app' as const, created_at: new Date().toISOString() }))],
-        () => store.addItems(list_id, rows));
+      void change(all => [...all, ...rows.map(x => ({ ...x, list_id, checked: false, added_by: data!.me, source: 'app' as const, created_at: new Date().toISOString() }))],
+        () => store.addItems(list_id, rows)).then(okay => { if (okay) notifyPartner(ids); });
     },
     update: (id: string, patch: Partial<Item>) =>
       change(all => all.map(x => x.id === id ? { ...x, ...patch } : x), () => store.updateItem(id, patch)),
@@ -84,6 +113,17 @@ export default function Main() {
   return (
     <main className="app">
       {error && <p className="error" role="alert">{error}</p>}
+      {banner.length > 0 && (() => {
+        const list = data.lists.find(l => l.id === banner[0].list_id);
+        const who = data.members.find(m => m.user_id === banner[0].added_by)?.display_name ?? 'A másik';
+        return (
+          <button className="toast" role="status" onClick={() => { setBanner([]); if (list) { setTab(list.kind); setOpenId(list.kind === 'other' ? list.id : null); setModal(null); } }}>
+            <span className="avatar">{who[0].toUpperCase()}</span>
+            <span className="grow">{who} · {list?.name}<span className="sub">{banner.slice(0, 4).map(i => i.name).join(', ')}{banner.length > 4 ? ` és még ${banner.length - 4}` : ''}</span></span>
+            <Icon n="next" size={20} />
+          </button>
+        );
+      })()}
       {open ? <Detail data={data} list={open} fresh={fresh} toggle={toggle} back={sub ? () => setOpenId(null) : undefined} setModal={setModal}
           clear={ids => { if (confirm(`Törlöd a(z) ${ids.length} kipipált tételt?`)) act.clear(ids); }}
           remove={sub ? async () => { if (confirm(`Törlöd a(z) "${open.name}" listát a tételeivel együtt?`) && await run(() => store.deleteList(open.id))) setOpenId(null); } : undefined} />
@@ -165,6 +205,7 @@ function Detail({ data, list, fresh, toggle, back, setModal, clear, remove }: {
         </button>
       </div>
       <h1 className="big">{list.name}</h1>
+      {list.kind === 'weekly' && <NotifyPrompt />}
       {list.kind === 'weekly' && often(data).length > 0 && <button className="chip" onClick={() => setModal({ t: 'often' })}>🍉 Gyakran vett</button>}
       {groups.map(([cat, rows]) => (
         <section key={cat}>
@@ -243,6 +284,7 @@ function Profile({ data }: { data: Data }) {
         {[['system', 'Rendszer'], ['light', 'Világos'], ['dark', 'Sötét']].map(([v, l]) =>
           <button key={v} className={'chip' + (theme === v ? ' on' : '')} onClick={() => pick(v)}>{l}</button>)}
       </div>
+      <NotifySetting />
       <p className="label">Háztartás</p>
       {data.members.map(m => <div key={m.user_id} className="item">{m.display_name}{m.user_id === data.me && <span className="qty">(te)</span>}</div>)}
       <p className="label">Meghívókód</p>
@@ -255,7 +297,7 @@ function Profile({ data }: { data: Data }) {
         try { setApiKey(await store.apiKey()); setErr(''); } catch { setErr('Nem sikerült kulcsot létrehozni.'); }
       }}>Új API kulcs</button>
       {err && <p className="error">{err}</p>}
-      {!DEMO && <button className="ghost danger" style={{ width: '100%', marginTop: 24 }} onClick={() => sb!.auth.signOut()}>Kijelentkezés</button>}
+      {!DEMO && <button className="ghost danger" style={{ width: '100%', marginTop: 24 }} onClick={async () => { await disablePush().catch(() => {}); await sb!.auth.signOut(); }}>Kijelentkezés</button>}
       {DEMO && <p className="sub" style={{ marginTop: 24 }}>Demo mód: az adatok csak ebben a böngészőben vannak.</p>}
     </>
   );

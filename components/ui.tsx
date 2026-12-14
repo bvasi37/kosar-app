@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Member } from '@/lib/types';
 
 const paths = {
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4',
   lists: 'M7 3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm1 6h8M8 13h8M8 17h4',
   home: 'M4 11 12 4l8 7M6 10v10h12V10M10 20v-6h4v6',
   drop: 'M12 3s7 7 7 12a7 7 0 0 1-14 0c0-5 7-12 7-12Z',

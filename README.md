@@ -72,3 +72,10 @@ Ha az előző node egy `items` tömböt ad, a Body kifejezés:
 
 ## Helyi futtatás
 `npm install`, `.env.example` másolása `.env.local` néven, majd `npm run dev`.
+
+## Értesítések
+
+- A `supabase/migrations/002_push.sql` hozza létre a táblákat (új telepítésnél a `schema.sql` már tartalmazza).
+- A küldést a `supabase/functions/notify` Edge Function végzi. A kulcspárt első használatkor magának hozza létre, nincs beállítandó titok.
+- iPhone-on az appot ki kell tenni a kezdőképernyőre, majd a Profil fülön bekapcsolni.
+- Az n8n-ből érkező tételekről nem megy értesítés.
