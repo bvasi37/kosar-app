@@ -151,6 +151,8 @@ function Detail({ data, list, fresh, toggle, back, setModal, clear, remove }: {
     return () => clearTimeout(t);
   }, [fresh]);
   const done = items.filter(i => i.checked).map(i => i.id);
+  // Az n8n-ből érkező tételnek nincs felhasználója.
+  const author = (i: Item) => i.source === 'api' ? 'n8n' : data.members.find(m => m.user_id === i.added_by)?.display_name;
   const groups = list.kind === 'weekly'
     ? Object.keys(CATEGORIES).map(c => [c, items.filter(i => i.category === c || (c === 'Egyéb' && !(i.category in CATEGORIES)))] as const).filter(g => g[1].length)
     : [['', items] as const];
@@ -173,7 +175,7 @@ function Detail({ data, list, fresh, toggle, back, setModal, clear, remove }: {
                 {i.checked && <Icon n="check" size={20} />}
               </button>
               <button className="body" onClick={() => setModal({ t: 'edit', item: i })}>
-                <span className="grow name">{i.name}</span><span className="qty">{fmt(i.qty)} {i.unit}</span>
+                <span className="grow"><span className="name">{i.name}</span>{author(i) && <span className="sub">{author(i)}</span>}</span><span className="qty">{fmt(i.qty)} {i.unit}</span>
               </button>
             </div>
           ))}
